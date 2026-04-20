@@ -32,13 +32,15 @@ class Program
             return;
         }
 
-        var player = new AudioPlayer();
+        using var player = new AudioPlayer();
         var analyzer = new AudioAnalyzer();
         var layout = new PlayerLayout();
 
         queue.SetCurrentIndex(0);
 
         var keyboard = new KeyboardHandler();
+        var isRunning = true;
+
         keyboard.OnPlayPause += () =>
         {
             if (player.IsPlaying)
@@ -46,29 +48,35 @@ class Program
             else
                 player.Play();
         };
+
         keyboard.OnNext += () =>
         {
             var next = queue.Next();
             if (next != null)
                 player.Load(next.FilePath);
         };
+
         keyboard.OnPrevious += () =>
         {
             var prev = queue.Previous();
             if (prev != null)
                 player.Load(prev.FilePath);
         };
+
         keyboard.OnSeekForward += () => player.SeekForward();
         keyboard.OnSeekBackward += () => player.SeekBackward();
+
         keyboard.OnVolumeUp += () => player.Volume = Math.Min(100, player.Volume + 5);
         keyboard.OnVolumeDown += () => player.Volume = Math.Max(0, player.Volume - 5);
+
         keyboard.OnToggleShuffle += () => queue.ToggleShuffle();
         keyboard.OnToggleRepeat += () => queue.ToggleRepeat();
+
         keyboard.OnQuit += () =>
         {
+            isRunning = false;
             keyboard.Stop();
-            player.Dispose();
-            Environment.Exit(0);
+            player.Stop();
         };
 
         player.PlaybackEnded += () =>
@@ -76,8 +84,6 @@ class Program
             var next = queue.Next();
             if (next != null)
                 player.Load(next.FilePath);
-            else
-                player.Stop();
         };
 
         var current = queue.Current;
@@ -85,16 +91,16 @@ class Program
             player.Load(current.FilePath);
 
         keyboard.Start();
+        player.Play();
 
-        while (true)
+        while (isRunning)
         {
             var track = queue.Current;
             if (track == null) break;
 
             var albumArt = AlbumArt.Convert(track.AlbumArt);
-            var progressBar = ProgressBar.Draw(
-                TimeSpan.FromMilliseconds(player.Time),
-                track.Duration);
+            var currentTime = TimeSpan.FromMilliseconds(player.Time);
+            var progressBar = ProgressBar.Draw(currentTime, track.Duration);
 
             var repeatMode = queue.RepeatMode.ToString();
             var controls = Controls.Draw(
@@ -103,6 +109,9 @@ class Program
                 repeatMode,
                 player.Volume);
 
+            var amplitudes = analyzer.GetNormalizedAmplitudes();
+            var visualizer = Visualizer.DrawSimple(amplitudes);
+
             layout.Render(
                 albumArt,
                 track.Title,
@@ -110,16 +119,15 @@ class Program
                 track.Album,
                 track.Year,
                 progressBar,
-                TimeSpan.FromMilliseconds(player.Time),
+                currentTime,
                 track.Duration,
                 controls,
-                string.Empty,
+                visualizer,
                 queue.Tracks.Select(t => t.DisplayName));
 
             await Task.Delay(100);
         }
 
-        player.Dispose();
-        keyboard.Stop();
+        Console.WriteLine("Exiting tplay...");
     }
 }
