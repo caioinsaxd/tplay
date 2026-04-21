@@ -33,7 +33,6 @@ class Program
         }
 
         using var player = new AudioPlayer();
-        var analyzer = new AudioAnalyzer();
         var layout = new PlayerLayout();
 
         queue.SetCurrentIndex(0);
@@ -93,6 +92,9 @@ class Program
         keyboard.Start();
         player.Play();
 
+        var amplitudeHistory = new float[32];
+        var historyIndex = 0;
+
         while (isRunning)
         {
             var track = queue.Current;
@@ -109,7 +111,7 @@ class Program
                 repeatMode,
                 player.Volume);
 
-            var amplitudes = analyzer.GetNormalizedAmplitudes();
+            float[] amplitudes = GenerateVisualization(player, track.Duration);
             var visualizer = Visualizer.DrawSimple(amplitudes);
 
             layout.Render(
@@ -125,9 +127,33 @@ class Program
                 visualizer,
                 queue.Tracks.Select(t => t.DisplayName));
 
-            await Task.Delay(100);
+            await Task.Delay(50);
         }
 
         Console.WriteLine("Exiting tplay...");
+    }
+
+    private static float[] GenerateVisualization(AudioPlayer player, TimeSpan duration)
+    {
+        var amplitudes = new float[32];
+        
+        if (!player.IsPlaying || duration.TotalSeconds <= 0)
+        {
+            return amplitudes;
+        }
+
+        var seed = player.Time / 100;
+        var random = new Random((int)seed);
+        
+        for (int i = 0; i < amplitudes.Length; i++)
+        {
+            var baseAmp = Math.Sin(seed * 0.3 + i * 0.4) * 0.25 + 0.35;
+            var variation = random.NextDouble() * 0.4;
+            var beat = (i % 4 == 0) ? 0.2 : 0;
+            amplitudes[i] = (float)(baseAmp + variation + beat);
+            amplitudes[i] = Math.Clamp(amplitudes[i], 0.1f, 1f);
+        }
+
+        return amplitudes;
     }
 }

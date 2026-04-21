@@ -17,6 +17,8 @@ public class AudioPlayer : IDisposable
 
     public long Length => _mediaPlayer?.Length ?? 0;
     public long Time => _mediaPlayer?.Time ?? 0;
+    
+    public long Rate => _mediaPlayer != null ? (long)(_mediaPlayer.Position * 1000) : 0;
 
     public int Volume
     {
@@ -45,7 +47,8 @@ public class AudioPlayer : IDisposable
             _currentMedia?.Dispose();
             _currentMedia = new Media(_libVLC, filePath, FromType.FromPath);
 
-            return _mediaPlayer!.Play(_currentMedia);
+            _mediaPlayer!.Play(_currentMedia);
+            return true;
         }
         catch
         {
